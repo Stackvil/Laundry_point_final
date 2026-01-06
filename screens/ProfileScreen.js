@@ -6,15 +6,17 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../contexts/AuthContext';
 import { Colors } from '../constants/Colors';
 import Footer from '../components/Footer';
 
 export default function ProfileScreen({ navigation }) {
-  const { user, logout, isAuthenticated } = useAuth();
+  const { user, logout, isAuthenticated, updateProfile } = useAuth();
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -47,6 +49,90 @@ export default function ProfileScreen({ navigation }) {
     navigation.navigate('Home');
   };
 
+  const requestPermissions = async () => {
+    const { status: cameraStatus } = await ImagePicker.requestCameraPermissionsAsync();
+    const { status: libraryStatus } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    
+    if (cameraStatus !== 'granted' || libraryStatus !== 'granted') {
+      Alert.alert(
+        'Permission Required',
+        'We need camera and photo library permissions to change your profile photo.',
+        [{ text: 'OK' }]
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const changeProfilePhoto = async () => {
+    const hasPermission = await requestPermissions();
+    if (!hasPermission) return;
+
+    Alert.alert(
+      'Change Profile Photo',
+      'Choose an option',
+      [
+        {
+          text: 'Take Photo',
+          onPress: async () => {
+            try {
+              const result = await ImagePicker.launchCameraAsync({
+                mediaTypes: ImagePicker.MediaTypeOptions.Images,
+                allowsEditing: true,
+                aspect: [1, 1],
+                quality: 0.8,
+              });
+
+              if (!result.canceled && result.assets && result.assets.length > 0) {
+                await updateProfile(
+                  user?.name,
+                  user?.email,
+                  user?.mobileNumber,
+                  user?.address,
+                  result.assets[0].uri
+                );
+                Alert.alert('Success', 'Profile photo updated successfully!');
+              }
+            } catch (error) {
+              Alert.alert('Error', 'Failed to take photo. Please try again.');
+            }
+          },
+        },
+        {
+          text: 'Choose from Gallery',
+          onPress: async () => {
+            try {
+              const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ImagePicker.MediaTypeOptions.Images,
+                allowsEditing: true,
+                aspect: [1, 1],
+                quality: 0.8,
+              });
+
+              if (!result.canceled && result.assets && result.assets.length > 0) {
+                await updateProfile(
+                  user?.name,
+                  user?.email,
+                  user?.mobileNumber,
+                  user?.address,
+                  result.assets[0].uri
+                );
+                Alert.alert('Success', 'Profile photo updated successfully!');
+              }
+            } catch (error) {
+              Alert.alert('Error', 'Failed to pick image. Please try again.');
+            }
+          },
+        },
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+      ],
+      { cancelable: true }
+    );
+  };
+
   return (
     <View style={styles.container}>
       <LinearGradient
@@ -62,14 +148,23 @@ export default function ProfileScreen({ navigation }) {
           </TouchableOpacity>
         </View>
         <View style={styles.profileHeader}>
-          <LinearGradient
-            colors={[Colors.white, Colors.white]}
-            style={styles.avatar}
-          >
-            <Text style={styles.avatarText}>
-              {user?.name?.charAt(0).toUpperCase() || '👤'}
-            </Text>
-          </LinearGradient>
+          <TouchableOpacity onPress={changeProfilePhoto} style={styles.avatarContainer}>
+            {user?.profileImage ? (
+              <Image source={{ uri: user.profileImage }} style={styles.avatarImage} />
+            ) : (
+              <LinearGradient
+                colors={[Colors.white, Colors.white]}
+                style={styles.avatar}
+              >
+                <Text style={styles.avatarText}>
+                  {user?.name?.charAt(0).toUpperCase() || '👤'}
+                </Text>
+              </LinearGradient>
+            )}
+            <View style={styles.cameraIconContainer}>
+              <Ionicons name="camera" size={16} color={Colors.white} />
+            </View>
+          </TouchableOpacity>
           <Text style={styles.userName}>{user?.name || 'Guest User'}</Text>
           <Text style={styles.userEmail}>{user?.mobileNumber || 'No mobile number'}</Text>
         </View>
@@ -79,37 +174,55 @@ export default function ProfileScreen({ navigation }) {
         style={styles.content}
         contentContainerStyle={styles.scrollContentStyle}
       >
-        <TouchableOpacity style={styles.menuItem}>
+        <TouchableOpacity 
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('EditProfile')}
+        >
           <Text style={styles.menuIcon}>👤</Text>
           <Text style={styles.menuText}>Edit Profile</Text>
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.menuItem}>
+        <TouchableOpacity 
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('SavedAddresses')}
+        >
           <Text style={styles.menuIcon}>📍</Text>
           <Text style={styles.menuText}>Saved Addresses</Text>
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.menuItem}>
+        <TouchableOpacity 
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('PaymentMethods')}
+        >
           <Text style={styles.menuIcon}>💳</Text>
           <Text style={styles.menuText}>Payment Methods</Text>
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.menuItem}>
+        <TouchableOpacity 
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('Notifications')}
+        >
           <Text style={styles.menuIcon}>🔔</Text>
           <Text style={styles.menuText}>Notifications</Text>
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.menuItem}>
+        <TouchableOpacity 
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('Settings')}
+        >
           <Text style={styles.menuIcon}>⚙️</Text>
           <Text style={styles.menuText}>Settings</Text>
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.menuItem}>
+        <TouchableOpacity 
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('HelpSupport')}
+        >
           <Text style={styles.menuIcon}>❓</Text>
           <Text style={styles.menuText}>Help & Support</Text>
           <Text style={styles.menuArrow}>›</Text>
@@ -162,13 +275,23 @@ const styles = StyleSheet.create({
   profileHeader: {
     alignItems: 'center',
   },
+  avatarContainer: {
+    position: 'relative',
+    marginBottom: 15,
+  },
   avatar: {
     width: 80,
     height: 80,
     borderRadius: 40,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 15,
+    borderWidth: 3,
+    borderColor: Colors.secondary,
+  },
+  avatarImage: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     borderWidth: 3,
     borderColor: Colors.secondary,
   },
@@ -176,6 +299,19 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: 'bold',
     color: Colors.primary,
+  },
+  cameraIconContainer: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    backgroundColor: Colors.primary,
+    borderRadius: 15,
+    width: 30,
+    height: 30,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: Colors.white,
   },
   userName: {
     fontSize: 24,

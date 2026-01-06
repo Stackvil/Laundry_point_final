@@ -20,7 +20,7 @@ const getProductsByService = (serviceName) => {
     'Wash & Iron': [
       { id: 1, name: 'Shirt', icon: '👔', price: 80 }, // 50 (wash) + 30 (iron)
       { id: 2, name: 'Pant', icon: '👖', price: 95 }, // 60 (wash) + 35 (iron)
-      { id: 3, name: 'Saree', icon: '👗', price: 130 }, // 80 (wash) + 50 (iron)
+      { id: 3, name: 'Saree', icon: '🎀', price: 130 }, // 80 (wash) + 50 (iron)
       { id: 4, name: 'Kurta', icon: '👕', price: 87 }, // 55 (wash) + 32 (iron)
       { id: 5, name: 'Dress', icon: '👗', price: 110 }, // 70 (wash) + 40 (iron)
       { id: 6, name: 'T-Shirt', icon: '👕', price: 40 }, // 40 (wash) + 0 (iron not available)
@@ -28,7 +28,7 @@ const getProductsByService = (serviceName) => {
     Washing: [
       { id: 1, name: 'Shirt', icon: '👔', price: 50 },
       { id: 2, name: 'Pant', icon: '👖', price: 60 },
-      { id: 3, name: 'Saree', icon: '👗', price: 80 },
+      { id: 3, name: 'Saree', icon: '🎀', price: 80 },
       { id: 4, name: 'Kurta', icon: '👕', price: 55 },
       { id: 5, name: 'Dress', icon: '👗', price: 70 },
       { id: 6, name: 'T-Shirt', icon: '👕', price: 40 },
@@ -36,14 +36,14 @@ const getProductsByService = (serviceName) => {
     Ironing: [
       { id: 1, name: 'Shirt', icon: '👔', price: 30 },
       { id: 2, name: 'Pant', icon: '👖', price: 35 },
-      { id: 3, name: 'Saree', icon: '👗', price: 50 },
+      { id: 3, name: 'Saree', icon: '🎀', price: 50 },
       { id: 4, name: 'Kurta', icon: '👕', price: 32 },
       { id: 5, name: 'Dress', icon: '👗', price: 40 },
     ],
     'Dry Cleaning': [
       { id: 1, name: 'Suit', icon: '🤵', price: 200 },
       { id: 2, name: 'Coat', icon: '🧥', price: 250 },
-      { id: 3, name: 'Saree', icon: '👗', price: 180 },
+      { id: 3, name: 'Saree', icon: '🎀', price: 180 },
       { id: 4, name: 'Blazer', icon: '👔', price: 220 },
     ],
     'Stain Removal': [
@@ -54,7 +54,7 @@ const getProductsByService = (serviceName) => {
     'Steam Press': [
       { id: 1, name: 'Shirt', icon: '👔', price: 40 },
       { id: 2, name: 'Pant', icon: '👖', price: 45 },
-      { id: 3, name: 'Saree', icon: '👗', price: 60 },
+      { id: 3, name: 'Saree', icon: '🎀', price: 60 },
     ],
   };
 
@@ -62,16 +62,29 @@ const getProductsByService = (serviceName) => {
 };
 
 export default function ServiceDetailScreen({ route, navigation }) {
-  const { shop, service, selectedServices } = route.params;
+  const { shop, service, selectedServices, selectedItems } = route.params;
   const { isAuthenticated } = useAuth();
-  const products = getProductsByService(service.name);
+  
+  // Check if we're using the new flow (selectedItems) or old flow (service)
+  const isNewFlow = selectedItems && selectedItems.length > 0;
+  
+  // For new flow, use selectedItems directly; for old flow, get products by service
+  const products = isNewFlow 
+    ? selectedItems.map(item => ({
+        id: item.id,
+        name: item.name,
+        icon: item.icon,
+        price: item.price, // Already calculated with services
+      }))
+    : getProductsByService(service?.name || 'Washing');
   
   // State to track selected products and quantities
   const [selectedProducts, setSelectedProducts] = useState({});
   const slideAnim = useRef(new Animated.Value(0)).current;
 
-  // Calculate price multiplier based on number of selected services
+  // Calculate price multiplier based on number of selected services (for old flow)
   const getPriceMultiplier = () => {
+    if (isNewFlow) return 1.0; // Prices already calculated in new flow
     const serviceCount = selectedServices ? selectedServices.length : 1;
     // 1 service = 1.0x, 2 services = 1.3x, 3 services = 1.6x, 4+ services = 2.0x
     if (serviceCount === 1) return 1.0;
@@ -82,6 +95,7 @@ export default function ServiceDetailScreen({ route, navigation }) {
 
   // Calculate adjusted price for a product based on selected services
   const getAdjustedPrice = (basePrice) => {
+    if (isNewFlow) return basePrice; // Price already calculated
     const multiplier = getPriceMultiplier();
     return Math.round(basePrice * multiplier);
   };
@@ -128,7 +142,7 @@ export default function ServiceDetailScreen({ route, navigation }) {
   };
 
   const handleContinue = () => {
-    const selectedItems = products
+    const itemsWithQuantity = products
       .filter((product) => selectedProducts[product.id] > 0)
       .map((product) => ({
         ...product,
@@ -136,22 +150,35 @@ export default function ServiceDetailScreen({ route, navigation }) {
         quantity: selectedProducts[product.id],
       }));
 
-    if (selectedItems.length === 0) {
-      Alert.alert('No Items Selected', 'Please select at least one product to continue.', [
+    if (itemsWithQuantity.length === 0) {
+      Alert.alert('No Items Selected', 'Please select at least one item to continue.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'OK' },
       ]);
       return;
     }
 
+    // For new flow, include the selected services for each item
+    const productsWithServices = isNewFlow
+      ? itemsWithQuantity.map(item => {
+          const originalItem = selectedItems.find(orig => orig.id === item.id);
+          return {
+            ...item,
+            selectedServices: originalItem?.selectedServices || [],
+          };
+        })
+      : itemsWithQuantity;
+
     if (isAuthenticated) {
       // User is logged in, proceed to product preview with all selected items
       navigation.navigate('ProductPreview', {
         shop,
-        service,
-        products: selectedItems,
+        service: isNewFlow ? { name: 'Multiple Services', icon: '🛍️' } : service,
+        products: productsWithServices,
         totalPrice: getTotalPrice(),
-        selectedServices: selectedServices || [service],
+        selectedServices: isNewFlow 
+          ? productsWithServices.flatMap(p => p.selectedServices || [])
+          : (selectedServices || [service]),
       });
     } else {
       // User is not logged in, navigate to login
@@ -159,10 +186,12 @@ export default function ServiceDetailScreen({ route, navigation }) {
         returnScreen: 'ProductPreview',
         returnParams: {
           shop,
-          service,
-          products: selectedItems,
+          service: isNewFlow ? { name: 'Multiple Services', icon: '🛍️' } : service,
+          products: productsWithServices,
           totalPrice: getTotalPrice(),
-          selectedServices: selectedServices || [service],
+          selectedServices: isNewFlow 
+            ? productsWithServices.flatMap(p => p.selectedServices || [])
+            : (selectedServices || [service]),
         },
       });
     }
@@ -187,20 +216,26 @@ export default function ServiceDetailScreen({ route, navigation }) {
         </View>
         <View style={styles.serviceHeader}>
           <Text style={styles.serviceIcon}>
-            {selectedServices && selectedServices.length > 1 
-              ? '🛍️' 
-              : (service.icon || '🧼')}
+            {isNewFlow 
+              ? '🛍️'
+              : (selectedServices && selectedServices.length > 1 
+                ? '🛍️' 
+                : (service?.icon || '🧼'))}
           </Text>
           <View style={styles.serviceHeaderInfo}>
             <Text style={styles.serviceName}>
-              {selectedServices && selectedServices.length > 0
-                ? selectedServices.map((svc) => svc.name).join(', ')
-                : service.name}
+              {isNewFlow
+                ? `${selectedItems.length} item${selectedItems.length > 1 ? 's' : ''} selected`
+                : (selectedServices && selectedServices.length > 0
+                  ? selectedServices.map((svc) => svc.name).join(', ')
+                  : service?.name || 'Service')}
             </Text>
             <Text style={styles.serviceDescription}>
-              {selectedServices && selectedServices.length > 1
-                ? `${selectedServices.length} services selected`
-                : (service.description || 'Service')}
+              {isNewFlow
+                ? 'Select quantities for each item'
+                : (selectedServices && selectedServices.length > 1
+                  ? `${selectedServices.length} services selected`
+                  : (service?.description || 'Service'))}
             </Text>
             <Text style={styles.shopName}>at {shop.name}</Text>
           </View>
@@ -223,7 +258,13 @@ export default function ServiceDetailScreen({ route, navigation }) {
             {products.map((product) => {
               const quantity = selectedProducts[product.id] || 0;
               const adjustedPrice = getAdjustedPrice(product.price);
-              const serviceCount = selectedServices ? selectedServices.length : 1;
+              const serviceCount = isNewFlow 
+                ? (selectedItems.find(item => item.id === product.id)?.selectedServices?.length || 0)
+                : (selectedServices ? selectedServices.length : 1);
+              const selectedServicesForItem = isNewFlow
+                ? (selectedItems.find(item => item.id === product.id)?.selectedServices || [])
+                : [];
+              
               return (
                 <View key={product.id} style={styles.productCard}>
                   <View style={styles.productInfo}>
@@ -232,7 +273,12 @@ export default function ServiceDetailScreen({ route, navigation }) {
                       <Text style={styles.productName}>{product.name}</Text>
                       <Text style={styles.productPrice}>
                         ₹{adjustedPrice} per item
-                        {serviceCount > 1 && (
+                        {isNewFlow && selectedServicesForItem.length > 0 && (
+                          <Text style={styles.priceNote}>
+                            {' '}({selectedServicesForItem.map(s => s.name).join(', ')})
+                          </Text>
+                        )}
+                        {!isNewFlow && serviceCount > 1 && (
                           <Text style={styles.priceNote}> ({serviceCount} services)</Text>
                         )}
                       </Text>

@@ -11,176 +11,384 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/Colors';
 import Footer from '../components/Footer';
 
-// Mock services data
+// Available items
+const items = [
+  {
+    id: 'shirt',
+    name: 'Shirt',
+    icon: '👔',
+    basePrice: 50,
+  },
+  {
+    id: 'pant',
+    name: 'Pant',
+    icon: '👖',
+    basePrice: 60,
+  },
+  {
+    id: 'saree',
+    name: 'Saree',
+    icon: '🎀',
+    basePrice: 80,
+  },
+  {
+    id: 'kurta',
+    name: 'Kurta',
+    icon: '👕',
+    basePrice: 55,
+  },
+  {
+    id: 'dress',
+    name: 'Dress',
+    icon: '👗',
+    basePrice: 70,
+  },
+  {
+    id: 't-shirt',
+    name: 'T-Shirt',
+    icon: '👕',
+    basePrice: 40,
+  },
+  {
+    id: 'suit',
+    name: 'Suit',
+    icon: '🤵',
+    basePrice: 200,
+  },
+  {
+    id: 'coat',
+    name: 'Coat',
+    icon: '🧥',
+    basePrice: 250,
+  },
+];
+
+// Available services with pricing
 const services = [
   {
-    id: 1,
-    name: 'Wash & Iron',
-    icon: '🧼',
-    description: 'Washing and ironing service',
-    price: 'Starting from ₹80',
-  },
-  {
-    id: 2,
+    id: 'washing',
     name: 'Washing',
     icon: '🧼',
-    description: 'Professional washing service',
-    price: 'Starting from ₹50',
+    priceMultiplier: 1.0, // Base price
   },
   {
-    id: 3,
+    id: 'ironing',
     name: 'Ironing',
     icon: '🔥',
-    description: 'Premium ironing service',
-    price: 'Starting from ₹30',
+    priceMultiplier: 0.6, // 60% of base price
   },
   {
-    id: 4,
+    id: 'dry-cleaning',
     name: 'Dry Cleaning',
     icon: '✨',
-    description: 'Expert dry cleaning',
-    price: 'Starting from ₹150',
+    priceMultiplier: 2.5, // 250% of base price
   },
   {
-    id: 5,
+    id: 'stain-removal',
     name: 'Stain Removal',
     icon: '🧪',
-    description: 'Specialized stain treatment',
-    price: 'Starting from ₹100',
+    priceMultiplier: 1.2, // 120% of base price
   },
   {
-    id: 6,
+    id: 'steam-press',
     name: 'Steam Press',
     icon: '💨',
-    description: 'Professional steam pressing',
-    price: 'Starting from ₹40',
+    priceMultiplier: 0.8, // 80% of base price
   },
 ];
 
 export default function ShopDetailScreen({ route, navigation }) {
   const { shop } = route.params;
-  const [selectedServices, setSelectedServices] = useState([]);
+  const [expandedItems, setExpandedItems] = useState({}); // Track which items are expanded
+  const [selectedItemServices, setSelectedItemServices] = useState({}); // Track selected services for each item
+  const [itemQuantities, setItemQuantities] = useState({}); // Track quantities for each item
 
-  const toggleService = (service) => {
-    setSelectedServices((prev) => {
-      const isSelected = prev.some((s) => s.id === service.id);
-      if (isSelected) {
-        return prev.filter((s) => s.id !== service.id);
-      } else {
-        let updated = [...prev, service];
-        
-        // If "Wash & Iron" is selected, remove "Washing" and "Ironing"
-        if (service.id === 1) { // Wash & Iron
-          updated = updated.filter((s) => s.id !== 2 && s.id !== 3);
-        }
-        // If "Washing" or "Ironing" is selected, remove "Wash & Iron"
-        else if (service.id === 2 || service.id === 3) { // Washing or Ironing
-          updated = updated.filter((s) => s.id !== 1);
-        }
-        
+  // Toggle item expansion
+  const toggleItem = (itemId) => {
+    setExpandedItems((prev) => ({
+      ...prev,
+      [itemId]: !prev[itemId],
+    }));
+  };
+
+  // Update item quantity
+  const updateQuantity = (itemId, delta) => {
+    setItemQuantities((prev) => {
+      const currentQty = prev[itemId] || 0;
+      const newQty = Math.max(0, currentQty + delta);
+      
+      // If increasing quantity and item is not expanded, expand it to show services
+      if (delta > 0 && newQty > 0) {
+        setExpandedItems((prevExpanded) => {
+          // Only expand if not already expanded
+          if (!prevExpanded[itemId]) {
+            return {
+              ...prevExpanded,
+              [itemId]: true,
+            };
+          }
+          return prevExpanded;
+        });
+      }
+      
+      if (newQty === 0) {
+        const updated = { ...prev };
+        delete updated[itemId];
         return updated;
+      }
+      
+      return {
+        ...prev,
+        [itemId]: newQty,
+      };
+    });
+  };
+
+  // Get quantity for an item
+  const getQuantity = (itemId) => {
+    return itemQuantities[itemId] || 0;
+  };
+
+  // Toggle service selection for an item
+  const toggleService = (itemId, serviceId) => {
+    setSelectedItemServices((prev) => {
+      const itemServices = prev[itemId] || [];
+      const isSelected = itemServices.includes(serviceId);
+      
+      if (isSelected) {
+        // Remove service
+        return {
+          ...prev,
+          [itemId]: itemServices.filter((id) => id !== serviceId),
+        };
+      } else {
+        // Add service
+        return {
+          ...prev,
+          [itemId]: [...itemServices, serviceId],
+        };
       }
     });
   };
 
-  // Filter services to hide Washing and Ironing when Wash & Iron is selected
-  const getFilteredServices = () => {
-    const hasWashAndIron = selectedServices.some((s) => s.id === 1);
-    if (hasWashAndIron) {
-      return services.filter((s) => s.id !== 2 && s.id !== 3);
-    }
-    return services;
+  // Check if service is selected for an item
+  const isServiceSelected = (itemId, serviceId) => {
+    return (selectedItemServices[itemId] || []).includes(serviceId);
+  };
+
+  // Get total selected items count
+  const getSelectedItemsCount = () => {
+    return Object.keys(selectedItemServices).filter(
+      (itemId) => selectedItemServices[itemId].length > 0 && getQuantity(itemId) > 0
+    ).length;
+  };
+
+  // Get total quantity of all selected items
+  const getTotalQuantity = () => {
+    return Object.keys(selectedItemServices).reduce((total, itemId) => {
+      if (selectedItemServices[itemId].length > 0) {
+        return total + getQuantity(itemId);
+      }
+      return total;
+    }, 0);
+  };
+
+  // Calculate price for item with selected services and quantity
+  const calculateItemPrice = (item, selectedServiceIds, quantity = 1) => {
+    if (selectedServiceIds.length === 0 || quantity === 0) return 0;
+    
+    let pricePerItem = 0;
+    selectedServiceIds.forEach((serviceId) => {
+      const service = services.find((s) => s.id === serviceId);
+      if (service) {
+        pricePerItem += item.basePrice * service.priceMultiplier;
+      }
+    });
+    
+    return Math.round(pricePerItem * quantity);
   };
 
   const handleContinue = () => {
-    if (selectedServices.length === 0) {
+    const selectedItems = items
+      .filter((item) => {
+        const qty = getQuantity(item.id);
+        return selectedItemServices[item.id]?.length > 0 && qty > 0;
+      })
+      .map((item) => {
+        const qty = getQuantity(item.id);
+        return {
+          ...item,
+          quantity: qty,
+          selectedServices: selectedItemServices[item.id].map((serviceId) =>
+            services.find((s) => s.id === serviceId)
+          ),
+          price: calculateItemPrice(item, selectedItemServices[item.id], qty),
+        };
+      });
+
+    if (selectedItems.length === 0) {
       return;
     }
-    
-    // Navigate to ServiceDetail with first selected service
-    // You can modify this to handle multiple services as needed
+
+    // Navigate to ServiceDetail with selected items
     navigation.navigate('ServiceDetail', {
       shop,
-      service: selectedServices[0],
-      selectedServices: selectedServices, // Pass all selected services
+      selectedItems,
+      service: { name: 'Multiple Services', icon: '🛍️' },
     });
   };
 
   return (
     <View style={styles.container}>
-    <ScrollView 
-      style={styles.scrollView}
-      contentContainerStyle={styles.scrollContent}
-      contentContainerStyle={styles.scrollContent}
-    >
-      {/* Shop Header */}
-      <LinearGradient
-        colors={[Colors.primary, Colors.secondary]}
-        style={styles.header}
+      <ScrollView 
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
       >
-        <View style={styles.headerTop}>
-          <View>
-            <TouchableOpacity 
-              style={styles.backButton}
-              onPress={() => navigation.goBack()}
-            >
-              <Ionicons name="arrow-back" size={24} color={Colors.white} />
-            </TouchableOpacity>
-          </View>
-        </View>
-        <View style={styles.shopHeader}>
-          <View style={styles.shopImageContainer}>
-            <Text style={styles.shopImageEmoji}>{shop.image}</Text>
-          </View>
-          <View style={styles.shopHeaderInfo}>
-            <Text style={styles.shopName}>{shop.name}</Text>
-            <Text style={styles.shopAddress}>{shop.address}</Text>
-            <View style={styles.shopMeta}>
-              <Text style={styles.distance}>📍 {shop.distance}</Text>
+        {/* Shop Header */}
+        <LinearGradient
+          colors={[Colors.primary, Colors.secondary]}
+          style={styles.header}
+        >
+          <View style={styles.headerTop}>
+            <View>
+              <TouchableOpacity 
+                style={styles.backButton}
+                onPress={() => navigation.goBack()}
+              >
+                <Ionicons name="arrow-back" size={24} color={Colors.white} />
+              </TouchableOpacity>
             </View>
           </View>
-        </View>
-      </LinearGradient>
+          <View style={styles.shopHeader}>
+            <View style={styles.shopImageContainer}>
+              <Text style={styles.shopImageEmoji}>{shop.image}</Text>
+            </View>
+            <View style={styles.shopHeaderInfo}>
+              <Text style={styles.shopName}>{shop.name}</Text>
+              <Text style={styles.shopAddress}>{shop.address}</Text>
+              <View style={styles.shopMeta}>
+                <Text style={styles.distance}>📍 {shop.distance}</Text>
+              </View>
+            </View>
+          </View>
+        </LinearGradient>
 
-      {/* Services Section */}
-      <View style={styles.servicesSection}>
-        <Text style={styles.sectionTitle}>Available Services</Text>
-        <Text style={styles.sectionSubtitle}>
-          Select one or more services
-        </Text>
+        {/* Items Section */}
+        <View style={styles.itemsSection}>
+          <Text style={styles.sectionTitle}>Select Items</Text>
+          <Text style={styles.sectionSubtitle}>
+            Choose items and select services for each
+          </Text>
 
-        <View style={styles.servicesGrid}>
-          {getFilteredServices().map((service) => {
-            const isSelected = selectedServices.some((s) => s.id === service.id);
+          {items.map((item) => {
+            const isExpanded = expandedItems[item.id];
+            const itemSelectedServices = selectedItemServices[item.id] || [];
+            const hasSelectedServices = itemSelectedServices.length > 0;
+            const quantity = getQuantity(item.id);
+
             return (
-              <TouchableOpacity
-                key={service.id}
-                style={[
-                  styles.serviceCard,
-                  isSelected && styles.serviceCardSelected,
-                ]}
-                onPress={() => toggleService(service)}
-              >
-                {isSelected && (
-                  <View style={styles.selectedBadge}>
-                    <Ionicons name="checkmark" size={20} color={Colors.white} />
+              <View key={item.id} style={styles.itemCard}>
+                {/* Item Header */}
+                <View style={styles.itemHeader}>
+                  <TouchableOpacity
+                    style={styles.itemHeaderLeft}
+                    onPress={() => toggleItem(item.id)}
+                  >
+                    <Text style={styles.itemIcon}>{item.icon}</Text>
+                    <View style={styles.itemInfo}>
+                      <Text style={styles.itemName}>{item.name}</Text>
+                      {hasSelectedServices && (
+                        <Text style={styles.itemSelectedServices}>
+                          {itemSelectedServices.length} service{itemSelectedServices.length > 1 ? 's' : ''} selected
+                        </Text>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                  
+                  {/* Quantity Controls */}
+                  <View style={styles.quantityContainer}>
+                    {quantity > 0 && (
+                      <TouchableOpacity
+                        style={styles.quantityButton}
+                        onPress={() => updateQuantity(item.id, -1)}
+                      >
+                        <Ionicons name="remove" size={20} color={Colors.primary} />
+                      </TouchableOpacity>
+                    )}
+                    {quantity > 0 && (
+                      <Text style={styles.quantityText}>{quantity}</Text>
+                    )}
+                    <TouchableOpacity
+                      style={styles.quantityButton}
+                      onPress={() => updateQuantity(item.id, 1)}
+                    >
+                      <Ionicons name="add" size={20} color={Colors.primary} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.expandButton}
+                      onPress={() => toggleItem(item.id)}
+                    >
+                      <Ionicons
+                        name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                        size={24}
+                        color={Colors.primary}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Services List (shown when expanded) */}
+                {isExpanded && (
+                  <View style={styles.servicesContainer}>
+                    <Text style={styles.servicesTitle}>Select Services for {item.name}:</Text>
+                    <View style={styles.servicesList}>
+                      {services.map((service) => {
+                        const isSelected = isServiceSelected(item.id, service.id);
+                        const servicePrice = Math.round(item.basePrice * service.priceMultiplier);
+
+                        return (
+                          <TouchableOpacity
+                            key={service.id}
+                            style={[
+                              styles.serviceOption,
+                              isSelected && styles.serviceOptionSelected,
+                            ]}
+                            onPress={() => toggleService(item.id, service.id)}
+                          >
+                            <View style={styles.serviceOptionLeft}>
+                              {/* Tick mark checkbox */}
+                              <View style={[
+                                styles.checkbox,
+                                isSelected && styles.checkboxSelected
+                              ]}>
+                                {isSelected && (
+                                  <Ionicons name="checkmark" size={16} color={Colors.white} />
+                                )}
+                              </View>
+                              <Text style={styles.serviceOptionIcon}>{service.icon}</Text>
+                              <View style={styles.serviceOptionInfo}>
+                                <Text style={styles.serviceOptionName}>{service.name}</Text>
+                                <Text style={styles.serviceOptionPrice}>₹{servicePrice}</Text>
+                              </View>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
                   </View>
                 )}
-                <Text style={styles.serviceIcon}>{service.icon}</Text>
-                <Text style={styles.serviceName}>{service.name}</Text>
-                <Text style={styles.serviceDescription}>{service.description}</Text>
-              </TouchableOpacity>
+              </View>
             );
           })}
         </View>
-      </View>
+      </ScrollView>
 
       {/* Continue Button */}
-      {selectedServices.length > 0 && (
+      {getSelectedItemsCount() > 0 && (
         <View style={styles.footer}>
           <View style={styles.footerInfo}>
             <Text style={styles.footerText}>
-              {selectedServices.length} service{selectedServices.length > 1 ? 's' : ''} selected
+              {getSelectedItemsCount()} item{getSelectedItemsCount() > 1 ? 's' : ''} • {getTotalQuantity()} total qty
             </Text>
           </View>
           <TouchableOpacity style={styles.continueButton} onPress={handleContinue}>
@@ -193,8 +401,8 @@ export default function ShopDetailScreen({ route, navigation }) {
           </TouchableOpacity>
         </View>
       )}
-    </ScrollView>
-    <Footer navigation={navigation} currentScreen={null} />
+
+      <Footer navigation={navigation} currentScreen={null} />
     </View>
   );
 }
@@ -263,7 +471,7 @@ const styles = StyleSheet.create({
     color: Colors.white,
     opacity: 0.9,
   },
-  servicesSection: {
+  itemsSection: {
     padding: 20,
   },
   sectionTitle: {
@@ -277,18 +485,10 @@ const styles = StyleSheet.create({
     color: Colors.textLight,
     marginBottom: 20,
   },
-  servicesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  serviceCard: {
-    width: '48%',
+  itemCard: {
     backgroundColor: Colors.white,
     borderRadius: 15,
-    padding: 20,
     marginBottom: 15,
-    alignItems: 'center',
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
@@ -296,47 +496,129 @@ const styles = StyleSheet.create({
     elevation: 3,
     borderWidth: 2,
     borderColor: Colors.secondary,
-    position: 'relative',
+    overflow: 'hidden',
   },
-  serviceCardSelected: {
-    borderColor: Colors.primary,
+  itemHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 15,
+  },
+  itemHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  quantityContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  quantityButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: Colors.background,
-  },
-  selectedBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: Colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    zIndex: 1,
+    borderWidth: 1,
+    borderColor: Colors.lightGray,
   },
-  serviceIcon: {
+  quantityText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: Colors.primary,
+    minWidth: 24,
+    textAlign: 'center',
+  },
+  expandButton: {
+    padding: 4,
+    marginLeft: 4,
+  },
+  itemIcon: {
     fontSize: 40,
-    marginBottom: 10,
+    marginRight: 15,
   },
-  serviceName: {
+  itemInfo: {
+    flex: 1,
+  },
+  itemName: {
     fontSize: 18,
     fontWeight: 'bold',
     color: Colors.primary,
-    marginBottom: 5,
-    textAlign: 'center',
+    marginBottom: 4,
   },
-  serviceDescription: {
+  itemSelectedServices: {
     fontSize: 12,
-    color: Colors.textLight,
-    textAlign: 'center',
-    marginBottom: 5,
-  },
-  servicePrice: {
-    fontSize: 12,
-    color: Colors.primary,
+    color: Colors.success,
     fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 5,
+  },
+  servicesContainer: {
+    padding: 15,
+    paddingTop: 0,
+    borderTopWidth: 1,
+    borderTopColor: Colors.lightGray,
+    backgroundColor: Colors.background,
+  },
+  servicesTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.primary,
+    marginBottom: 12,
+  },
+  servicesList: {
+    gap: 10,
+  },
+  serviceOption: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 2,
+    borderColor: Colors.lightGray,
+  },
+  serviceOptionSelected: {
+    borderColor: Colors.success,
+    backgroundColor: Colors.background,
+  },
+  serviceOptionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: Colors.lightGray,
+    marginRight: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+  },
+  checkboxSelected: {
+    backgroundColor: Colors.success,
+    borderColor: Colors.success,
+  },
+  serviceOptionIcon: {
+    fontSize: 24,
+    marginRight: 12,
+  },
+  serviceOptionInfo: {
+    flex: 1,
+  },
+  serviceOptionName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: Colors.primary,
+    marginBottom: 2,
+  },
+  serviceOptionPrice: {
+    fontSize: 14,
+    color: Colors.textLight,
   },
   footer: {
     backgroundColor: Colors.white,
@@ -348,11 +630,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 5,
-    position: 'absolute',
-    bottom: 20,
-    left: 10,
-    right: 10,
-    borderRadius: 15,
   },
   footerInfo: {
     marginBottom: 15,

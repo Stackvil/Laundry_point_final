@@ -15,9 +15,15 @@ import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
 import OrdersScreen from './screens/OrdersScreen';
 import ProfileScreen from './screens/ProfileScreen';
+import EditProfileScreen from './screens/EditProfileScreen';
+import SavedAddressesScreen from './screens/SavedAddressesScreen';
+import PaymentMethodsScreen from './screens/PaymentMethodsScreen';
+import NotificationsScreen from './screens/NotificationsScreen';
 import CartScreen from './screens/CartScreen';
 import OrderSummaryScreen from './screens/OrderSummaryScreen';
 import PaymentScreen from './screens/PaymentScreen';
+import SettingsScreen from './screens/SettingsScreen';
+import HelpSupportScreen from './screens/HelpSupportScreen';
 
 const Stack = createStackNavigator();
 
@@ -43,9 +49,15 @@ export default function App() {
             <Stack.Screen name="Signup" component={SignupScreen} />
             <Stack.Screen name="Orders" component={OrdersScreen} />
             <Stack.Screen name="Profile" component={ProfileScreen} />
+            <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+            <Stack.Screen name="SavedAddresses" component={SavedAddressesScreen} />
+            <Stack.Screen name="PaymentMethods" component={PaymentMethodsScreen} />
+            <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen name="Cart" component={CartScreen} />
             <Stack.Screen name="OrderSummary" component={OrderSummaryScreen} />
             <Stack.Screen name="Payment" component={PaymentScreen} />
+            <Stack.Screen name="Settings" component={SettingsScreen} />
+            <Stack.Screen name="HelpSupport" component={HelpSupportScreen} />
           </Stack.Navigator>
         </NavigationContainer>
         </OrderProvider>

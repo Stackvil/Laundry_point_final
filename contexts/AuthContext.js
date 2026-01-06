@@ -36,6 +36,43 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  const updateProfile = async (name, email, mobileNumber, address, profileImage) => {
+    setIsLoading(true);
+    // Simulate API call
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        setUser((prevUser) => ({
+          ...prevUser,
+          name: name || prevUser?.name,
+          email: email || prevUser?.email,
+          mobileNumber: mobileNumber || prevUser?.mobileNumber,
+          address: address || prevUser?.address,
+          profileImage: profileImage || prevUser?.profileImage,
+        }));
+        setIsLoading(false);
+        resolve(true);
+      }, 1000);
+    });
+  };
+
+  const changePassword = async (currentPassword, newPassword) => {
+    setIsLoading(true);
+    // Simulate API call
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        // In a real app, you would verify the current password with the backend
+        // For now, we'll just simulate success
+        if (currentPassword && newPassword) {
+          setIsLoading(false);
+          resolve(true);
+        } else {
+          setIsLoading(false);
+          reject(new Error('Failed to change password'));
+        }
+      }, 1000);
+    });
+  };
+
   const isAuthenticated = () => {
     return user !== null;
   };
@@ -47,6 +84,8 @@ export const AuthProvider = ({ children }) => {
         login,
         signup,
         logout,
+        updateProfile,
+        changePassword,
         isAuthenticated: isAuthenticated(),
         isLoading,
       }}

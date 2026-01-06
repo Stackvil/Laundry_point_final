@@ -196,8 +196,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     alignItems: 'center',
     backgroundColor: Colors.white,
-    paddingVertical: 12,
-    paddingBottom: 8,
+    paddingVertical: 8,
+    paddingBottom: 6,
     marginBottom: 5,
     borderTopWidth: 1,
     borderTopColor: Colors.lightGray,
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 5,
+    marginBottom: 2,
   },
   footerIconContainerInactive: {
     width: 40,
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 5,
+    marginBottom: 2,
     backgroundColor: Colors.background,
   },
   footerIcon: {
