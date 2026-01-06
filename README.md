@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # CleanFold - Laundry Service App
 
 A modern, mobile-first laundry service application built with React Native and Expo.
@@ -70,3 +71,6 @@ The app uses React Navigation Stack Navigator for screen transitions. All screen
 ## License
 
 This project is for demonstration purposes.
+=======
+# Laundry_point_final
+>>>>>>> 898a7c312757fe5fe524a83ca6d54bb116654758
